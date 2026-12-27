@@ -1,5 +1,5 @@
 // Opens the page without a connection. The network always comes first, so a new release shows at once.
-const NAME = 'opsiwo-1', FILES = ['./', 'style.css?v=1', 'towns.js?v=1', 'geo.js?v=1', 'app.js?v=1', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon.svg', 'icon.png'];
+const NAME = 'opsiwo-2', FILES = ['./', 'style.css?v=2', 'towns.js?v=2', 'geo.js?v=2', 'app.js?v=2', 'vendor/leaflet.js', 'vendor/leaflet.css', 'manifest.json', 'icon.svg', 'icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('opsiwo-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

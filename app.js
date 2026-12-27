@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/', WEATHER = 'https://api.open-meteo.com/v1/forecast';
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let job = 0, zones = null;
+let job = 0, zones = null, blocked = false;
 
 async function get(url, tries = 3) {
   for (let i = 1; ; i++) {
@@ -54,9 +54,9 @@ function draw() {
   const time = z => { const c = GEO.clock(z); return ['Local time', c.time, c.date]; };
   facts('herefacts', zones?.[0] ? [time(zones[0])] : []);
   const rows = [], { town, weather } = shown;
-  if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.num(town.km)} km ${GEO.compass(town.dir)} of the point`]);
+  if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.num(town.km)} km ${GEO.compass(town.dir)}`]);
   if (zones?.[1]) rows.push(time(zones[1]));
-  if (weather) rows.push(['Weather now', `${Math.round(weather.temperature_2m)} °C`, `${GEO.sky(weather.weather_code)}, wind ${Math.round(weather.wind_speed_10m)} km/h from the ${GEO.compass(weather.wind_direction_10m)}`]);
+  if (weather) rows.push(['Weather now', `${Math.round(weather.temperature_2m)} °C`, `${GEO.sky(weather.weather_code)}, ${GEO.compass(weather.wind_direction_10m)} wind ${Math.round(weather.wind_speed_10m)} km/h`]);
   facts('therefacts', rows);
 }
 setInterval(() => zones && draw(), 15000);
@@ -65,10 +65,10 @@ async function show(here, name, mine) {
   const id = ++job, there = GEO.antipode(here), stale = () => id !== job;
   shown.town = shown.weather = null;
   zones = mine ? [Intl.DateTimeFormat().resolvedOptions().timeZone] : null;
-  document.querySelector('#here .tag').textContent = mine ? 'You are here' : 'Your place';
-  $('herename').textContent = name || 'Looking up the name…'; $('herecoords').textContent = GEO.coords(here);
-  $('therename').textContent = 'Checking for land…'; $('therecoords').textContent = GEO.coords(there);
-  $('msg').textContent = 'Looking up the opposite point…';
+  blocked = false; document.body.classList.remove('start'); maps.forEach(m => m.invalidateSize());
+  $('herename').textContent = name || '…'; $('herecoords').textContent = GEO.coords(here);
+  $('therename').textContent = '…'; $('therecoords').textContent = GEO.coords(there);
+  $('msg').textContent = '';
   layers.forEach(l => l.clearLayers());
   mark(layers[0], here, '', 'Your place'); mark(layers[1], there, 'opp', 'Opposite point');
   hereMap.setView(here, 5, { animate: false });
@@ -78,12 +78,12 @@ async function show(here, name, mine) {
   const weather = get(`${WEATHER}?latitude=${q(0)}&longitude=${q(1)}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&timezone=auto`).catch(() => null);
   weather.then(w => { if (w && !stale()) { zones = w.map(x => x.timezone); shown.weather = w[1].current; draw(); } });
   const opposite = addressAt(there);
-  if (!name) addressAt(here).then(a => { if (!stale()) $('herename').textContent = GEO.ground(a, 1).name || (a === undefined ? 'Name not available' : 'Unnamed place'); });
+  if (!name) addressAt(here).then(a => { if (!stale()) $('herename').textContent = GEO.ground(a, 1).name || (a === undefined ? 'Name unavailable' : 'Unnamed place'); });
 
   const [address, w] = await Promise.all([opposite, weather]);
   if (stale()) return;
   const g = GEO.ground(address, w ? w[1].elevation : NaN);
-  $('therename').textContent = g.land ? g.name || 'On land' : g.land === false ? 'In the sea' : 'Land or sea not known';
+  $('therename').textContent = g.land ? g.name || 'On land' : g.land === false ? 'In the sea' : 'Land or sea unknown';
   if (!g.land) {
     const t = GEO.nearest(there, TOWNS);
     shown.town = { ...t, dir: GEO.bearing(there, t.at), label: g.land === false ? 'Nearest town' : 'Nearest coastal town' };
@@ -93,42 +93,55 @@ async function show(here, name, mine) {
       L.circleMarker([t.at[0], lon + turn], { radius: 6, color: '#fff', weight: 2, fillColor: '#0b2a4a', fillOpacity: 1 }).bindTooltip(t.name, { permanent: true, direction: 'top', offset: [0, -6] }).addTo(layers[1]);
     }
     const dy = Math.abs(t.at[0] - there[0]), dx = Math.abs(lon - there[1]);
-    const zoom = thereMap.getBoundsZoom([[Math.max(there[0] - dy, -85), there[1] - dx], [Math.min(there[0] + dy, 85), there[1] + dx]], false, [40, 40]);
+    const zoom = thereMap.getBoundsZoom([[Math.max(there[0] - dy, -85), there[1] - dx], [Math.min(there[0] + dy, 85), there[1] + dx]], false, [60, 110]);
     thereMap.setView(there, Math.max(2, Math.min(zoom, 9)), { animate: false });
   } else thereMap.setView(there, 8, { animate: false });
   draw();
   const missing = [address === undefined && 'place names', !w && 'time and weather'].filter(Boolean).join(', ');
-  $('msg').textContent = missing ? `Could not load: ${missing}. Check your connection and try again.` : '';
+  $('msg').textContent = missing ? `Not loaded: ${missing}.` : '';
 }
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const text = $('q').value.trim();
-  if (!text) return void ($('msg').textContent = 'Type a place, an address, or coordinates first.');
+  if (!text) return void ($('msg').textContent = 'Type a place or coordinates.');
   $('q').blur();
   const at = GEO.parse(text);
   if (at) return show(at);
-  const id = ++job;
-  $('msg').textContent = `Searching for ${text}…`;
+  const id = ++job; blocked = false;
+  $('msg').textContent = 'Searching…';
   try {
     const [hit] = await lookup('search', { q: text, limit: 1 });
     if (id !== job) return;
-    if (!hit) return void ($('msg').textContent = `No place found for ${text}. Check the spelling or add the country.`);
+    if (!hit) return void ($('msg').textContent = `${text}: not found.`);
     show([+hit.lat, +hit.lon], hit.display_name.split(', ').filter((x, i, all) => i === 0 || i === all.length - 1).join(', '));
-  } catch { if (id === job) $('msg').textContent = 'The place search did not answer. Try again, or type coordinates.'; }
+  } catch { if (id === job) $('msg').textContent = 'Search unavailable. Try again.'; }
 });
 
+// A web page cannot open device settings or ask again once blocked, so it names the setting to change.
+function unblock() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios && (navigator.standalone || !/CriOS|FxiOS|EdgiOS/.test(ua))) return 'Location blocked. Settings > Privacy & Security > Location Services > Safari Websites > While Using the App.' + (navigator.standalone ? '' : ' Then in Safari: page menu in the address bar > Website Settings > Location > Allow.');
+  if (ios) return 'Location blocked. Settings > Privacy & Security > Location Services > your browser > While Using the App.';
+  if (/Android/.test(ua)) return 'Location blocked. Icon left of the web address > Permissions > Location > Allow. Also turn on Location in Android settings.';
+  if (/Macintosh/.test(ua) && !/Chrome|Firefox/.test(ua)) return 'Location blocked. Safari > Settings > Websites > Location > Allow. Also System Settings > Privacy & Security > Location Services > Safari.';
+  return 'Location blocked. Icon left of the web address > Location > Allow. Also allow your browser in the computer\'s location settings.';
+}
+
 function locate() {
-  if (!navigator.geolocation) return void ($('msg').textContent = 'This browser cannot give a location. Type a place instead.');
+  if (!navigator.geolocation) return void ($('msg').textContent = 'No location in this browser. Type a place.');
   const id = ++job;
-  $('locate').disabled = true; $('msg').textContent = 'Finding your location…';
+  $('locate').disabled = true; $('msg').textContent = 'Locating…';
   const done = f => p => { $('locate').disabled = false; if (id === job) f(p); };
   navigator.geolocation.getCurrentPosition(
     done(p => show([p.coords.latitude, p.coords.longitude], '', true)),
-    done(e => { $('msg').textContent = e.code === 1 ? 'Location is blocked for this page. Allow it in your browser settings, or type a place.' : 'Your location could not be found. Try again, or type a place.'; }),
+    done(e => { blocked = e.code === 1; $('msg').textContent = blocked ? unblock() : 'Location not found. Try again.'; }),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 $('locate').addEventListener('click', locate);
-// Start with the current location at once when permission was given earlier. Never prompt without a tap.
-navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && job === 0) locate(); }, () => {});
+locate(); // the browser asks for permission here unless it was already given or blocked
+// Continue without another tap once the setting has been changed.
+const retry = () => { if (blocked && !$('locate').disabled) locate(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) retry(); });
+navigator.permissions?.query({ name: 'geolocation' }).then(p => { p.onchange = () => { if (p.state !== 'denied') retry(); }; }, () => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
