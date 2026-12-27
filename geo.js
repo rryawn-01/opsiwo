@@ -37,7 +37,16 @@ const GEO = (() => {
     return best;
   }
 
+  // The 5 degree cells that can hold a town within d km of a point.
+  function cellsAround([lat, lon], d) {
+    const dy = deg(d / 6371) + .01, top = Math.max(Math.abs(lat - dy), Math.abs(lat + dy)), out = new Set();
+    const dx = top >= 89 ? 180 : Math.min(180, deg(Math.asin(Math.min(1, Math.sin(d / 6371) / Math.cos(rad(lat))))) + .01);
+    for (let a = Math.floor((lat - dy) / 5) * 5; a <= lat + dy; a += 5) for (let o = Math.floor((lon - dx) / 5) * 5; o <= lon + dx; o += 5) out.add(`${a}_${wrap(o)}`);
+    return [...out];
+  }
+
   const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "'");
+  const far = d => d < 1 ? 'Under 1 km' : `${num(d)} km`;
   const coords = ([lat, lon]) => `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`;
   const clock = (zone, now = new Date()) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, x.value]));
@@ -56,6 +65,6 @@ const GEO = (() => {
     if (elevation === 0 || address === null) return { land: false, name: '' };
     return { land: null, name };
   }
-  return { antipode, km, bearing, compass, parse, nearest, num, coords, clock, sky, ground, wrap };
+  return { antipode, km, bearing, compass, parse, nearest, cellsAround, num, far, coords, clock, sky, ground, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = GEO;

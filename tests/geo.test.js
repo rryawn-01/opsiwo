@@ -1,4 +1,4 @@
-const test = require('node:test'), a = require('node:assert/strict'), G = require('../geo.js'), TOWNS = require('../towns.js');
+const test = require('node:test'), a = require('node:assert/strict'), G = require('../geo.js'), { TOWNS, CELLS } = require('../towns.js'), fs = require('node:fs');
 const near = (x, y, e = 1e-6) => a.ok(Math.abs(x - y) < e, `${x} is not ${y}`);
 test('antipode: Basel, the date line, Greenwich, and the poles', () => {
   const [lat, lon] = G.antipode([47.56, 7.59]); near(lat, -47.56); near(lon, -172.41);
@@ -17,3 +17,12 @@ test('land or sea', () => {
 });
 test('wording', () => { a.equal(G.num(20015), "20'015"); a.equal(G.num(512.4), '512'); a.equal(G.num(1234567), "1'234'567"); a.equal(G.coords([-47.56, -172.41]), '47.5600° S, 172.4100° W'); a.equal(G.compass(359), 'north'); a.deepEqual(G.clock('Etc/GMT+11', new Date('2026-12-27T02:15:00Z')), { time: '15:15', date: 'Saturday 26.12.2026' }); });
 test('direction from the poles', () => { a.equal(G.compass(G.bearing([90, 180], [78, 15])), 'south'); a.equal(G.compass(G.bearing([-90, 0], [-54, -68])), 'north'); });
+const cell = c => JSON.parse(fs.readFileSync(`${__dirname}/../towns/${c}.json`, 'utf8'));
+test('cells: every listed cell exists, and the date line and poles are covered', () => { a.deepEqual(fs.readdirSync(`${__dirname}/../towns`).map(f => f.replace('.json', '')).sort(), [...CELLS].sort()); a.deepEqual(G.cellsAround([47.56, 7.59], 1), ['45_5']); const d = G.cellsAround([-17, 179.9], 50); a.ok(d.includes('-20_175') && d.includes('-20_-180')); a.equal(G.cellsAround([89.9, 0], 50).filter(c => c.startsWith('85_')).length, 72); });
+test('nearest town on land: cells give the same answer as every town together', () => {
+  const all = [...CELLS].map(cell), full = p => all.map(t => G.nearest(p, t)).reduce((x, y) => y.km < x.km ? y : x);
+  for (const p of [[47.56, 7.59], [-40.4168, 176.2965], [40, 100], [-25, 134], [65, -150], [23, 5], [-3, -65], [49.99, 9.99], [68, 179.5]]) {
+    const start = G.nearest(p, TOWNS), near = G.cellsAround(p, start.km).filter(c => CELLS.has(c)).map(c => G.nearest(p, cell(c)));
+    a.equal([start, ...near].reduce((x, y) => y.km < x.km ? y : x).km, full(p).km, String(p));
+  }
+});

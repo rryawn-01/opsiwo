@@ -49,21 +49,39 @@ function facts(id, rows) {
 }
 const country = cc => { try { return new Intl.DisplayNames('en-GB', { type: 'region' }).of(cc); } catch { return cc; } };
 
-const shown = { town: null, weather: null };
+// The nearest town to a point on land: the point's own cell first, then every cell that could hold a closer one.
+async function townOnLand(at) {
+  let best = GEO.nearest(at, TOWNS);
+  const seen = new Set();
+  for (const reach of [() => 0, () => best.km]) {
+    const cells = GEO.cellsAround(at, reach()).filter(c => CELLS.has(c) && !seen.has(c));
+    cells.forEach(c => seen.add(c));
+    for (const list of await Promise.all(cells.map(c => get(`towns/${c}.json`)))) { const t = GEO.nearest(at, list); if (t && t.km < best.km) best = t; }
+  }
+  return best;
+}
+const townFor = async (at, land) => {
+  let t = GEO.nearest(at, TOWNS), label = land === false ? 'Nearest town' : 'Nearest coastal town';
+  if (land) try { t = await townOnLand(at); label = 'Nearest town'; } catch {}
+  return { ...t, label, dir: GEO.bearing(at, t.at) };
+};
+
+const shown = [{}, {}]; // here, then opposite
 function draw() {
   const time = z => { const c = GEO.clock(z); return ['Local time', c.time, c.date]; };
-  facts('herefacts', zones?.[0] ? [time(zones[0])] : []);
-  const rows = [], { town, weather } = shown;
-  if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.num(town.km)} km ${GEO.compass(town.dir)}`]);
-  if (zones?.[1]) rows.push(time(zones[1]));
-  if (weather) rows.push(['Weather now', `${Math.round(weather.temperature_2m)} °C`, `${GEO.sky(weather.weather_code)}, ${GEO.compass(weather.wind_direction_10m)} wind ${Math.round(weather.wind_speed_10m)} km/h`]);
-  facts('therefacts', rows);
+  ['herefacts', 'therefacts'].forEach((id, i) => {
+    const rows = [], { town, weather } = shown[i];
+    if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.far(town.km)} ${GEO.compass(town.dir)}`]);
+    if (zones?.[i]) rows.push(time(zones[i]));
+    if (weather) rows.push(['Weather now', `${Math.round(weather.temperature_2m)} °C`, `${GEO.sky(weather.weather_code)}, ${GEO.compass(weather.wind_direction_10m)} wind ${Math.round(weather.wind_speed_10m)} km/h`]);
+    facts(id, rows);
+  });
 }
 setInterval(() => zones && draw(), 15000);
 
 async function show(here, name, mine) {
   const id = ++job, there = GEO.antipode(here), stale = () => id !== job;
-  shown.town = shown.weather = null;
+  shown.forEach(s => { s.town = s.weather = null; });
   zones = mine ? [Intl.DateTimeFormat().resolvedOptions().timeZone] : null;
   blocked = false; document.body.classList.remove('start'); maps.forEach(m => m.invalidateSize());
   $('herename').textContent = name || '…'; $('herecoords').textContent = GEO.coords(here);
@@ -76,17 +94,24 @@ async function show(here, name, mine) {
 
   const q = i => [here, there].map(p => p[i].toFixed(3)).join(',');
   const weather = get(`${WEATHER}?latitude=${q(0)}&longitude=${q(1)}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&timezone=auto`).catch(() => null);
-  weather.then(w => { if (w && !stale()) { zones = w.map(x => x.timezone); shown.weather = w[1].current; draw(); } });
+  weather.then(w => { if (w && !stale()) { zones = w.map(x => x.timezone); shown.forEach((s, i) => { s.weather = w[i].current; }); draw(); } });
   const opposite = addressAt(there);
-  if (!name) addressAt(here).then(a => { if (!stale()) $('herename').textContent = GEO.ground(a, 1).name || (a === undefined ? 'Name unavailable' : 'Unnamed place'); });
+  const origin = name ? Promise.resolve({ land: true }) : Promise.all([addressAt(here), weather]).then(([a, w]) => a === undefined ? { land: null, name: 'Name unavailable' } : a ? { land: true, name: GEO.ground(a, 1).name || 'Unnamed place' } : { ...GEO.ground(a, w ? w[0].elevation : NaN) });
+  origin.then(async g => {
+    if (stale()) return;
+    if (!name) $('herename').textContent = g.name || (g.land === false ? 'In the sea' : 'Unnamed place');
+    const t = await townFor(here, g.land);
+    if (!stale()) { shown[0].town = t; draw(); }
+  });
 
   const [address, w] = await Promise.all([opposite, weather]);
   if (stale()) return;
   const g = GEO.ground(address, w ? w[1].elevation : NaN);
   $('therename').textContent = g.land ? g.name || 'On land' : g.land === false ? 'In the sea' : 'Land or sea unknown';
+  const t = await townFor(there, g.land);
+  if (stale()) return;
+  shown[1].town = t;
   if (!g.land) {
-    const t = GEO.nearest(there, TOWNS);
-    shown.town = { ...t, dir: GEO.bearing(there, t.at), label: g.land === false ? 'Nearest town' : 'Nearest coastal town' };
     const lon = there[1] + GEO.wrap(t.at[1] - there[1]); // the short way round, across the date line if needed
     for (const turn of TURNS) {
       L.polyline([[there[0], there[1] + turn], [t.at[0], lon + turn]], { color: '#0b2a4a', weight: 2, dashArray: '6 6', interactive: false }).addTo(layers[1]);

@@ -1,9 +1,9 @@
-"""Build towns.js: every town that is the nearest one to some point at sea.
+"""Build towns.js (every town that is the nearest one to some point at sea) and towns/ (all towns, in 5 degree cells).
 
 Usage: python build_towns.py cities500.txt ne_10m_land.shp towns.js
-Needs numpy, scipy, pillow, and pyshp. Sources: GeoNames cities500 (CC BY 4.0), Natural Earth land (public domain).
+The towns/ folder is written next to towns.js. Needs numpy, scipy, pillow, and pyshp. Sources: GeoNames cities500 (CC BY 4.0), Natural Earth land (public domain).
 """
-import json, sys
+import json, os, sys
 import numpy as np, shapefile
 from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
@@ -41,12 +41,25 @@ for y, row in enumerate(np.asarray(mask)):
     if len(sea):
         used[tree.query(unit(np.full(len(sea), 90 - (y + 0.5) / STEP), sea), workers=-1)[1]] = True
 
-keep = sorted((r[8], r[1], round(float(r[4]), 3), round(float(r[5]), 3)) for r, u in zip(rows, used) if u)
-by = {}
-for cc, name, la, lo in keep:
-    by.setdefault(cc, []).append(f"{name.replace('|', ' ').replace(';', ' ')}|{la:g}|{lo:g}")
+def pack(some):
+    by = {}
+    for cc, name, la, lo in sorted((r[8], r[1], round(float(r[4]), 3), round(float(r[5]), 3)) for r in some):
+        by.setdefault(cc, []).append(f"{name.replace('|', ' ').replace(';', ' ')}|{la:.7g}|{lo:.7g}")
+    return json.dumps({k: ";".join(v) for k, v in by.items()}, ensure_ascii=False, separators=(",", ":"))
+
+
+keep = [r for r, u in zip(rows, used) if u]
+cells = {}
+for r in rows:
+    cells.setdefault("_".join(str(int(np.floor(float(x) / 5)) * 5) for x in r[4:6]), []).append(r)
+folder = os.path.join(os.path.dirname(os.path.abspath(out)), "towns")
+os.makedirs(folder, exist_ok=True)
+for cell, some in cells.items():
+    with open(os.path.join(folder, cell + ".json"), "w", encoding="utf-8") as f:
+        f.write(pack(some))
 with open(out, "w", encoding="utf-8") as f:
     f.write("// Coastal towns from GeoNames (geonames.org, CC BY 4.0). Built by tools/build_towns.py: do not edit by hand.\n")
-    f.write("const TOWNS = " + json.dumps({k: ";".join(v) for k, v in by.items()}, ensure_ascii=False, separators=(",", ":")) + ";\n")
-    f.write("if (typeof module !== 'undefined') module.exports = TOWNS;\n")
-print(len(rows), "towns read,", len(keep), "kept")
+    f.write("const TOWNS = " + pack(keep) + ";\n")
+    f.write("const CELLS = new Set(" + json.dumps(sorted(cells), separators=(",", ":")) + ");\n")
+    f.write("if (typeof module !== 'undefined') module.exports = { TOWNS, CELLS };\n")
+print(len(rows), "towns read,", len(keep), "coastal,", len(cells), "cells")
