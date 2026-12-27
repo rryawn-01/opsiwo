@@ -118,14 +118,11 @@ $('form').addEventListener('submit', async e => {
   } catch { if (id === job) $('msg').textContent = 'Search unavailable. Try again.'; }
 });
 
-// macOS and Windows let a page open their location settings. iOS and Android do not, so there the page names the setting.
+// macOS and Windows let a page open their location settings. iOS and Android do not.
 const SETTINGS = /Windows/.test(navigator.userAgent) ? 'ms-settings:privacy-location' : /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2 ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' : '';
 function unblock() {
-  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (ios && (navigator.standalone || !/CriOS|FxiOS|EdgiOS/.test(ua))) return 'Location blocked. Settings > Privacy & Security > Location Services > Safari Websites > While Using the App.' + (navigator.standalone ? '' : ' Then in Safari: page menu in the address bar > Website Settings > Location > Allow.');
-  if (ios) return 'Location blocked. Settings > Privacy & Security > Location Services > your browser > While Using the App.';
-  if (/Android/.test(ua)) return 'Location blocked. Icon left of the web address > Permissions > Location > Allow. Also turn on Location in Android settings.';
-  return /Chrome|Firefox/.test(ua) ? 'Location blocked. Site permission: icon left of the web address.' : 'Location blocked. Site permission: Safari > Settings > Websites > Location.';
+  if (/iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) return 'Location blocked. Type a place.';
+  return /Chrome|Firefox/.test(navigator.userAgent) ? 'Location blocked. Site permission: icon left of the web address.' : 'Location blocked. Site permission: Safari > Settings > Websites > Location.';
 }
 
 function locate() {
