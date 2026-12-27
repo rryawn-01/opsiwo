@@ -118,14 +118,14 @@ $('form').addEventListener('submit', async e => {
   } catch { if (id === job) $('msg').textContent = 'Search unavailable. Try again.'; }
 });
 
-// A web page cannot open device settings or ask again once blocked, so it names the setting to change.
+// macOS and Windows let a page open their location settings. iOS and Android do not, so there the page names the setting.
+const SETTINGS = /Windows/.test(navigator.userAgent) ? 'ms-settings:privacy-location' : /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2 ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' : '';
 function unblock() {
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   if (ios && (navigator.standalone || !/CriOS|FxiOS|EdgiOS/.test(ua))) return 'Location blocked. Settings > Privacy & Security > Location Services > Safari Websites > While Using the App.' + (navigator.standalone ? '' : ' Then in Safari: page menu in the address bar > Website Settings > Location > Allow.');
   if (ios) return 'Location blocked. Settings > Privacy & Security > Location Services > your browser > While Using the App.';
   if (/Android/.test(ua)) return 'Location blocked. Icon left of the web address > Permissions > Location > Allow. Also turn on Location in Android settings.';
-  if (/Macintosh/.test(ua) && !/Chrome|Firefox/.test(ua)) return 'Location blocked. Safari > Settings > Websites > Location > Allow. Also System Settings > Privacy & Security > Location Services > Safari.';
-  return 'Location blocked. Icon left of the web address > Location > Allow. Also allow your browser in the computer\'s location settings.';
+  return /Chrome|Firefox/.test(ua) ? 'Location blocked. Site permission: icon left of the web address.' : 'Location blocked. Site permission: Safari > Settings > Websites > Location.';
 }
 
 function locate() {
@@ -135,7 +135,8 @@ function locate() {
   const done = f => p => { $('locate').disabled = false; if (id === job) f(p); };
   navigator.geolocation.getCurrentPosition(
     done(p => show([p.coords.latitude, p.coords.longitude], '', true)),
-    done(e => { blocked = e.code === 1; $('msg').textContent = blocked ? unblock() : 'Location not found. Try again.'; }),
+    done(e => { blocked = e.code === 1; $('msg').textContent = blocked ? unblock() : 'Location not found. Try again.';
+      if (blocked && SETTINGS) { const a = document.createElement('a'); a.href = SETTINGS; a.className = 'button'; a.textContent = 'Open location settings'; a.onclick = () => window.addEventListener('blur', () => window.addEventListener('focus', retry, { once: true }), { once: true }); $('msg').prepend(a, ' '); } }),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 $('locate').addEventListener('click', locate);
