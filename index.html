@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpSiWo: opposite side of the world</title>
+<meta name="description" content="Finds the point on Earth directly opposite your location or any place you type.">
+<meta name="theme-color" content="#ffc23d"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=1"></head>
+<body>
+<header>
+  <h1>OpSiWo <span>Opposite side of the world</span></h1>
+  <form id="form">
+    <button id="locate" type="button">Use my location</button>
+    <label class="sr" for="q">Place, address, or coordinates</label>
+    <input id="q" type="search" placeholder="Place, address, or coordinates" autocomplete="off" enterkeyhint="search">
+    <button type="submit">Find</button>
+  </form>
+  <p id="msg" role="status">Use your location or type a place.</p>
+</header>
+<main>
+  <section id="here" aria-labelledby="herename">
+    <div class="text"><p class="tag">Your place</p><h2 id="herename">No place chosen yet</h2><p id="herecoords"></p><dl id="herefacts"></dl></div>
+    <div class="map" id="heremap" role="region" aria-label="Map of your place"></div>
+  </section>
+  <section id="there" aria-labelledby="therename">
+    <div class="text" aria-live="polite"><p class="tag">Directly opposite</p><h2 id="therename">Waiting for a place</h2><p id="therecoords"></p><dl id="therefacts"></dl></div>
+    <div class="map" id="theremap" role="region" aria-label="Map of the opposite point"></div>
+  </section>
+</main>
+<footer>
+  <p>The maps move together: each shows the exact opposite of the other. Your coordinates, or the place you type, are sent to OpenStreetMap and Open-Meteo to look up names, time, and weather.</p>
+  <p>Data: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (maps and place names), <a href="https://www.geonames.org/">GeoNames</a> (coastal towns, CC BY 4.0), <a href="https://open-meteo.com/">Open-Meteo</a> (weather and time zones, CC BY 4.0).</p>
+</footer>
+<script src="vendor/leaflet.js"></script><script src="towns.js?v=1"></script><script src="geo.js?v=1"></script><script src="app.js?v=1"></script>
+</body></html>
