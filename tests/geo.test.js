@@ -26,3 +26,4 @@ test('nearest town on land: cells give the same answer as every town together', 
     a.equal([start, ...near].reduce((x, y) => y.km < x.km ? y : x).km, full(p).km, String(p));
   }
 });
+test('units', () => { a.equal(G.far(514, false), '514 km'); a.equal(G.far(514, true), '319 mi'); a.equal(G.far(1.2, true), 'Under 1 mi'); a.equal(G.speed(56, true), '35 mph'); a.equal(G.speed(56, false), '56 km/h'); a.equal(G.temp(12, true), '54 °F'); a.equal(G.temp(-40, true), '-40 °F'); a.equal(G.temp(-0.3, false), '0 °C'); });

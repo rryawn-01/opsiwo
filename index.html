@@ -4,7 +4,7 @@
 <title>OpSiWo: opposite side of the world</title>
 <meta name="description" content="Finds the point on Earth directly opposite your location or any place you type.">
 <meta name="theme-color" content="#ffc23d"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=5"></head>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=6"></head>
 <body class="start">
 <header>
   <h1>OpSiWo <span>Opposite side of the world</span></h1>
@@ -14,6 +14,7 @@
     <input id="q" type="search" placeholder="Place, address, or coordinates" autocomplete="off" enterkeyhint="search">
     <button type="submit">Find</button>
   </form>
+  <fieldset id="units"><legend class="sr">Units</legend><label><input type="radio" name="units" value="km" checked><span>km/C</span></label><label><input type="radio" name="units" value="mi"><span>mi/F</span></label></fieldset>
   <p id="msg" role="status"></p>
 </header>
 <main>
@@ -27,5 +28,5 @@
   </section>
 </main>
 <footer>Location sent to <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (maps, places) and <a href="https://open-meteo.com/">Open-Meteo</a> (time, weather). Towns: <a href="https://www.geonames.org/">GeoNames</a>.</footer>
-<script src="vendor/leaflet.js"></script><script src="towns.js?v=5"></script><script src="geo.js?v=5"></script><script src="app.js?v=5"></script>
+<script src="vendor/leaflet.js"></script><script src="towns.js?v=6"></script><script src="geo.js?v=6"></script><script src="app.js?v=6"></script>
 </body></html>

@@ -9,6 +9,9 @@ button,input{font:inherit;min-height:44px;border-radius:8px;border:1.5px solid v
 button{background:var(--sunink);color:#fff;font-weight:600;cursor:pointer}a.button{display:inline-flex;align-items:center;min-height:44px;margin-right:8px;padding:8px 16px;border-radius:8px;background:var(--sunink);color:#fff;font-weight:600;text-decoration:none}button:disabled{opacity:.6;cursor:default}
 input{flex:1 1 180px;background:#fff;color:var(--sunink)}
 :focus-visible{outline:3px solid #1469c7;outline-offset:2px}
+#units{display:flex;margin:0 0 0 auto;padding:0;border:1px solid var(--sunink);border-radius:6px;overflow:hidden;position:relative}
+#units input{position:absolute;opacity:0;min-height:0;width:1px;padding:0}#units span{display:grid;place-items:center;min-height:30px;padding:0 9px;font-size:13px;cursor:pointer}
+#units input:checked+span{background:var(--sunink);color:#fff}#units input:focus-visible+span{outline:3px solid #1469c7;outline-offset:-3px}
 #msg{flex-basis:100%;font-size:15px}#msg:empty{display:none}
 main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 main{grid-template-rows:auto 1fr}.start main{grid-template-rows:1fr}main section{display:grid;grid-row:span 2;grid-template-rows:subgrid}.start main section{grid-row:auto;grid-template-rows:1fr}
@@ -22,4 +25,4 @@ footer{padding:16px clamp(16px,2.5vw,36px);font-size:14px}.start .text{display:n
 .dot{border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0009;background:var(--red)}.dot.opp{background:var(--sea);border-color:var(--sun)}
 .leaflet-container{font-family:inherit}.leaflet-container a{color:#075f8a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:none}main section{display:block}#there{order:-1}.text{min-height:0}.map{min-height:0;height:46vh}#here .map{height:34vh}h1 span{display:block;margin:0}#locate{flex:1 0 100%}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:none}main section{display:block}#there{order:-1}.text{min-height:0}.map{min-height:0;height:46vh}#here .map{height:34vh}h1 span{display:block;margin:0}#units{order:1;align-self:flex-start}form{order:2}#msg{order:3}#locate{flex:1 0 100%}}

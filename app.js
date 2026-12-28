@@ -66,14 +66,21 @@ const townFor = async (at, land) => {
   return { ...t, label, dir: GEO.bearing(at, t.at) };
 };
 
+let miles = false;
+try { miles = localStorage.getItem('opsiwo-units') === 'mi'; } catch {}
+document.querySelectorAll('#units input').forEach(i => {
+  i.checked = (i.value === 'mi') === miles;
+  i.addEventListener('change', () => { miles = i.value === 'mi'; try { localStorage.setItem('opsiwo-units', i.value); } catch {} draw(); });
+});
+
 const shown = [{}, {}]; // here, then opposite
 function draw() {
   const time = z => { const c = GEO.clock(z); return ['Local time', c.time, c.date]; };
   ['herefacts', 'therefacts'].forEach((id, i) => {
     const rows = [], { town, weather } = shown[i];
-    if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.far(town.km)} ${GEO.compass(town.dir)}`]);
+    if (town) rows.push([town.label, `${town.name}, ${country(town.cc)}`, `${GEO.far(town.km, miles)} ${GEO.compass(town.dir)}`]);
     if (zones?.[i]) rows.push(time(zones[i]));
-    if (weather) rows.push(['Weather now', `${Math.round(weather.temperature_2m)} °C`, `${GEO.sky(weather.weather_code)}, ${GEO.compass(weather.wind_direction_10m)} wind ${Math.round(weather.wind_speed_10m)} km/h`]);
+    if (weather) rows.push(['Weather now', GEO.temp(weather.temperature_2m, miles), `${GEO.sky(weather.weather_code)}, ${GEO.compass(weather.wind_direction_10m)} wind ${GEO.speed(weather.wind_speed_10m, miles)}`]);
     facts(id, rows);
   });
 }

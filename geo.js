@@ -46,7 +46,10 @@ const GEO = (() => {
   }
 
   const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "'");
-  const far = d => d < 1 ? 'Under 1 km' : `${num(d)} km`;
+  // Values arrive in km, km/h, and °C. miles switches all three.
+  const far = (km, miles) => { const d = miles ? km / 1.609344 : km, u = miles ? 'mi' : 'km'; return d < 1 ? `Under 1 ${u}` : `${num(d)} ${u}`; };
+  const speed = (kmh, miles) => miles ? `${Math.round(kmh / 1.609344)} mph` : `${Math.round(kmh)} km/h`;
+  const temp = (c, miles) => `${Math.round(miles ? c * 9 / 5 + 32 : c) + 0} ${miles ? '°F' : '°C'}`;
   const coords = ([lat, lon]) => `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`;
   const clock = (zone, now = new Date()) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, x.value]));
@@ -65,6 +68,6 @@ const GEO = (() => {
     if (elevation === 0 || address === null) return { land: false, name: '' };
     return { land: null, name };
   }
-  return { antipode, km, bearing, compass, parse, nearest, cellsAround, num, far, coords, clock, sky, ground, wrap };
+  return { antipode, km, bearing, compass, parse, nearest, cellsAround, num, far, speed, temp, coords, clock, sky, ground, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = GEO;
